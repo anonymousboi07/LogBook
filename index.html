@@ -97,7 +97,7 @@ function card(c){
 function vAtt(){
   const cs=vis(),all=sum(cs),m=sum(cs,mo);
   const missed=[];cs.forEach(c=>{for(const d in S.rec)if(d.startsWith(mo)&&S.rec[d][c.id]==='a')missed.push([d,c.name])});missed.sort();
-  return `<div class="row" style="margin-bottom:10px">${['All',...S.years].map(y=>`<button class="chip ${S.yr===y?'on':''}" data-a="yr" data-y="${esc(y)}">${esc(y)}</button>`).join('')}<button class="chip" data-a="addyr">+ Year</button></div>
+  return `<div class="row" style="margin-bottom:10px">${['All',...S.years].map(y=>`<button class="chip ${S.yr===y?'on':''}" data-a="yr" data-y="${esc(y)}">${esc(y)}</button>`).join('')}<button class="chip" data-a="addyr">+ Year</button>${S.yr!=='All'?`<button class="x" data-a="delyr">Delete ${esc(S.yr)}</button>`:''}</div>
   <div class="card"><div class="stats"><div><b>${fmt(all.a,all.t)}</b><span class="mute">Overall</span></div><div><b>${all.a} / ${all.m}</b><span class="mute">Present / absent</span></div><div><b>${fmt(m.a,m.t)}</b><span class="mute">This month</span></div></div></div>
   <div class="card"><div class="row">Required <input class="n" id="target" type="number" min="1" max="99" value="${S.target}">%&nbsp; Lowest I'd fall to <input class="n" id="floor" type="number" min="1" max="99" value="${S.floor}">%</div></div>
   ${remCard()}
@@ -169,7 +169,7 @@ document.addEventListener('click',e=>{
   if(a==='p'||a==='a'){const r=S.rec[sel]??={};r[x.c]===a?delete r[x.c]:r[x.c]=a;if(!Object.keys(r).length)delete S.rec[sel]}
   else if(a==='del'){if(!confirm('Delete this class and its attendance?'))return;S.classes=S.classes.filter(c=>c.id!==x.c);for(const d in S.rec){delete S.rec[d][x.c];if(!Object.keys(S.rec[d]).length)delete S.rec[d]}}
   else if(a==='yr')S.yr=x.y;
-  else if(a==='addyr'){const n=(prompt('Name for the new year or group (e.g. Year 2)')||'').trim();if(!n)return;if(!S.years.includes(n))S.years.push(n);S.yr=n}
+  else if(a==='delyr'){const y=S.yr,cs=S.classes.filter(c=>c.year===y);if(!confirm(cs.length?`Delete ${y} and its ${cs.length} class${cs.length>1?'es':''}, including all attendance?`:`Delete ${y}?`))return;const ids=new Set(cs.map(c=>c.id));S.classes=S.classes.filter(c=>!ids.has(c.id));for(const d in S.rec){ids.forEach(i=>delete S.rec[d][i]);if(!Object.keys(S.rec[d]).length)delete S.rec[d]}S.years=S.years.filter(v=>v!==y);S.yr='All'}{const n=(prompt('Name for the new year or group (e.g. Year 2)')||'').trim();if(!n)return;if(!S.years.includes(n))S.years.push(n);S.yr=n}
   else if(a==='day')sel=x.d;
   else if(a==='mv'){cal.m+=+x.s;if(cal.m<0){cal.m=11;cal.y--}if(cal.m>11){cal.m=0;cal.y++}}
   else if(a==='hab'){const l=S.hlog[today]??=[];const i=l.indexOf(x.h);i<0?l.push(x.h):l.splice(i,1)}
@@ -184,7 +184,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('submit',e=>{
   e.preventDefault();const f=e.target.dataset.f,n=e.target.n.value.trim();if(!n)return;
-  if(f==='cls')S.classes.push({id:uid(),name:n,year:e.target.y.value});
+  if(f==='cls'){const y=e.target.y.value||'General';if(!S.years.includes(y))S.years.push(y);S.classes.push({id:uid(),name:n,year:y})}
   if(f==='hab')S.habits.push({id:uid(),name:n});
   if(f==='ex')S.ex.push({id:uid(),name:n});
   save();render();
