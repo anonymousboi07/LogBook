@@ -169,7 +169,8 @@ document.addEventListener('click',e=>{
   if(a==='p'||a==='a'){const r=S.rec[sel]??={};r[x.c]===a?delete r[x.c]:r[x.c]=a;if(!Object.keys(r).length)delete S.rec[sel]}
   else if(a==='del'){if(!confirm('Delete this class and its attendance?'))return;S.classes=S.classes.filter(c=>c.id!==x.c);for(const d in S.rec){delete S.rec[d][x.c];if(!Object.keys(S.rec[d]).length)delete S.rec[d]}}
   else if(a==='yr')S.yr=x.y;
-  else if(a==='delyr'){const y=S.yr,cs=S.classes.filter(c=>c.year===y);if(!confirm(cs.length?`Delete ${y} and its ${cs.length} class${cs.length>1?'es':''}, including all attendance?`:`Delete ${y}?`))return;const ids=new Set(cs.map(c=>c.id));S.classes=S.classes.filter(c=>!ids.has(c.id));for(const d in S.rec){ids.forEach(i=>delete S.rec[d][i]);if(!Object.keys(S.rec[d]).length)delete S.rec[d]}S.years=S.years.filter(v=>v!==y);S.yr='All'}{const n=(prompt('Name for the new year or group (e.g. Year 2)')||'').trim();if(!n)return;if(!S.years.includes(n))S.years.push(n);S.yr=n}
+  else if(a==='delyr'){const y=S.yr,cs=S.classes.filter(c=>c.year===y);if(!confirm(cs.length?`Delete ${y} and its ${cs.length} class${cs.length>1?'es':''}, including all attendance?`:`Delete ${y}?`))return;const ids=new Set(cs.map(c=>c.id));S.classes=S.classes.filter(c=>!ids.has(c.id));for(const d in S.rec){ids.forEach(i=>delete S.rec[d][i]);if(!Object.keys(S.rec[d]).length)delete S.rec[d]}S.years=S.years.filter(v=>v!==y);S.yr='All'}
+  else if(a==='addyr'){const n=(prompt('Name for the new year or group (e.g. Year 2)')||'').trim();if(!n)return;if(!S.years.includes(n))S.years.push(n);S.yr=n}
   else if(a==='day')sel=x.d;
   else if(a==='mv'){cal.m+=+x.s;if(cal.m<0){cal.m=11;cal.y--}if(cal.m>11){cal.m=0;cal.y++}}
   else if(a==='hab'){const l=S.hlog[today]??=[];const i=l.indexOf(x.h);i<0?l.push(x.h):l.splice(i,1)}
