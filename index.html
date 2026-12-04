@@ -76,7 +76,7 @@ li{margin:5px 0}ul{padding-left:18px;margin:6px 0}
 <nav id="nav"></nav>
 <script>
 const K='logbook-v1',$=s=>document.querySelector(s);
-const D={target:75,floor:60,years:['Year 1'],yr:'All',classes:[],rec:{},ex:[],glog:[],sched:[],file:'',rem:{on:false,n:3,from:9,to:20,day:'',times:[],done:0},adj:{},cadj:{},sort:'added',alert:{on:false,am:'07:30',pre:true,sent:'',pres:[]}};
+const D={target:75,floor:60,years:['Year 1'],yr:'All',classes:[],rec:{},sched:[],file:'',rem:{on:false,n:3,from:9,to:20,day:'',times:[],done:0},adj:{},cadj:{},sort:'added',alert:{on:false,am:'07:30',pre:true,sent:'',pres:[]}};
 let S={...D,...(()=>{try{return JSON.parse(localStorage[K])||{}}catch(e){return{}}})()};
 const save=()=>{try{localStorage[K]=JSON.stringify(S)}catch(e){}};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -84,7 +84,7 @@ const pad=n=>String(n).padStart(2,'0'),uid=()=>Math.random().toString(36).slice(
 const ds=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 let today=ds(new Date()),mo=today.slice(0,7);
 let tab='att',sel=today,cal={y:+today.slice(0,4),m:+today.slice(5,7)-1};
-const TABS={att:'Classes',cal:'Calendar',gym:'Gym',sch:'Schedule'};
+const TABS={att:'Classes',cal:'Calendar',sch:'Schedule'};
 const vis=()=>S.classes.filter(c=>S.yr==='All'||c.year===S.yr);
 const pc=(a,t)=>t?a/t*100:100,fmt=(a,t)=>t?pc(a,t).toFixed(0)+'%':'—';
 
@@ -149,15 +149,6 @@ function vCal(){
   <h2>${new Date(sel+'T00:00').toLocaleDateString('default',{weekday:'long',day:'numeric',month:'long'})}</h2>
   ${items.length?`<div class="card"><div class="nm">Scheduled</div>${items.map(x=>{const c=match(x.s),f=c&&!shown.has(c.id);if(f)shown.add(c.id);return `<div style="margin-top:10px">${esc((x.tm?x.tm+' · ':'')+x.s)}${f?pa(c.id,mark(c.id,sel)):''}</div>`}).join('')}</div>`:(S.sched.length?'<p class="mute">Nothing scheduled this day.</p>':'<p class="mute">Upload your schedule in the Schedule tab to see it here.</p>')}
   ${S.classes.length?'<h2>All classes</h2>'+sortList(S.classes).map(c=>`<div class="card"><div class="nm">${esc(c.name)}</div>${pa(c.id,mark(c.id,sel))}</div>`).join(''):'<p class="empty">Add classes in the Classes tab first.</p>'}`;
-}
-
-function spark(v){if(v.length<2)return'';const mx=Math.max(...v),mn=Math.min(...v),r=mx-mn||1;return `<svg viewBox="0 0 200 40" width="100%" height="40" preserveAspectRatio="none"><polyline fill="none" stroke="var(--acc)" stroke-width="2" points="${v.map((x,i)=>`${i/(v.length-1)*200},${36-(x-mn)/r*32}`).join(' ')}"/></svg>`}
-function vGym(){
-  return `<form class="row card" data-f="ex"><input class="f" name="n" placeholder="New exercise, e.g. Bench press" maxlength="40" required><button class="pri">Add</button></form>`+
-  (S.ex.length?S.ex.map(e=>{const L=S.glog.filter(x=>x.ex===e.id).sort((a,b)=>a.d.localeCompare(b.d)),l=L[L.length-1];
-    return `<section class="card" data-e="${e.id}"><div class="row sp"><div><div class="nm">${esc(e.name)}</div><div class="mute">${l?`Latest ${l.w} kg × ${l.r||'–'} · Best ${Math.max(...L.map(x=>x.w))} kg · Change ${(l.w-L[0].w>0?'+':'')+(l.w-L[0].w).toFixed(1)} kg`:'No sets logged yet'}</div></div><button class="x" data-a="dele" data-e="${e.id}">Delete</button></div>
-    ${spark(L.map(x=>x.w))}<div class="row" style="margin-top:8px"><input class="n" id="w${e.id}" type="number" step="0.5" min="0" inputmode="decimal" placeholder="kg"><input class="n" id="r${e.id}" type="number" min="0" inputmode="numeric" placeholder="reps"><button class="pri" data-a="log" data-e="${e.id}">Log</button></div>
-    ${L.slice(-3).reverse().map(x=>`<div class="row sp mute"><span>${x.d} — ${x.w} kg × ${x.r||'–'}</span><button class="x" data-a="delg" data-g="${x.id}">✕</button></div>`).join('')}</section>`}).join(''):'<p class="empty">Add an exercise to start logging weights.</p>');
 }
 
 const findDate=s=>{let m=s.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);if(m)return`${m[1]}-${pad(m[2])}-${pad(m[3])}`;m=s.match(/(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4}|\d{2})/);return m?`${m[3].length==2?'20'+m[3]:m[3]}-${pad(m[2])}-${pad(m[1])}`:null};
@@ -249,7 +240,7 @@ async function toggleAlert(){
   save();render();
 }
 async function toggleRem(){const r=S.rem;if(!r.on){if(!('Notification' in window)){alert('This browser does not support notifications.');return}const p=await Notification.requestPermission();if(p!=='granted'){alert('Notifications are blocked. Allow them for LogBook in your browser or phone settings, then try again.');return}r.on=true;planDay(true)}else r.on=false;save();render()}
-const V={att:vAtt,cal:vCal,gym:vGym,sch:vSch};
+const V={att:vAtt,cal:vCal,sch:vSch};
 function render(anim){
   $('#nav').innerHTML=Object.entries(TABS).map(([k,v])=>`<button class="${k===tab?'on':''}" data-t="${k}">${v}</button>`).join('');
   const v=$('#view');v.innerHTML=V[tab]();
@@ -271,9 +262,6 @@ document.addEventListener('click',e=>{
   else if(a==='addyr'){const n=(prompt('Name for the new year or group (e.g. Year 2)')||'').trim();if(!n)return;if(!S.years.includes(n))S.years.push(n);S.yr=n}
   else if(a==='day')sel=x.d;
   else if(a==='mv'){cal.m+=+x.s;if(cal.m<0){cal.m=11;cal.y--}if(cal.m>11){cal.m=0;cal.y++}}
-  else if(a==='log'){const w=parseFloat($('#w'+x.e).value),r=parseInt($('#r'+x.e).value)||0;if(!(w>=0))return;S.glog.push({id:uid(),ex:x.e,d:today,w,r})}
-  else if(a==='delg')S.glog=S.glog.filter(g=>g.id!==x.g);
-  else if(a==='dele'){if(!confirm('Delete this exercise and its log?'))return;S.ex=S.ex.filter(g=>g.id!==x.e);S.glog=S.glog.filter(g=>g.ex!==x.e)}
   else if(a==='clr'){S.sched=[];S.file=''}
   else if(a==='rem'){toggleRem();return}
   else if(a==='test'){fire(remMsg()||"You're on track in every class this month.");return}
@@ -282,7 +270,6 @@ document.addEventListener('click',e=>{
 document.addEventListener('submit',e=>{
   e.preventDefault();const f=e.target.dataset.f,n=e.target.n.value.trim();if(!n)return;
   if(f==='cls'){const y=e.target.y.value||'General';if(!S.years.includes(y))S.years.push(y);S.classes.push({id:uid(),name:n,year:y})}
-  if(f==='ex')S.ex.push({id:uid(),name:n});
   save();render();
 });
 document.addEventListener('change',async e=>{
