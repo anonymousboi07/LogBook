@@ -76,7 +76,7 @@ li{margin:5px 0}ul{padding-left:18px;margin:6px 0}
 <nav id="nav"></nav>
 <script>
 const K='logbook-v1',$=s=>document.querySelector(s);
-const D={target:75,floor:60,years:['Year 1'],yr:'All',classes:[],rec:{},ex:[],glog:[],sched:[],file:'',rem:{on:false,n:3,from:9,to:20,day:'',times:[],done:0},adj:{},cadj:{}};
+const D={target:75,floor:60,years:['Year 1'],yr:'All',classes:[],rec:{},ex:[],glog:[],sched:[],file:'',rem:{on:false,n:3,from:9,to:20,day:'',times:[],done:0},adj:{},cadj:{},sort:'added'};
 let S={...D,...(()=>{try{return JSON.parse(localStorage[K])||{}}catch(e){return{}}})()};
 const save=()=>{try{localStorage[K]=JSON.stringify(S)}catch(e){}};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -94,6 +94,11 @@ const mark=(id,d)=>(S.rec[d]||{})[id];
 const pa=(id,cur)=>`<div class="acts"><button class="p ${cur==='p'?'on':''}" data-a="p" data-c="${id}">Present</button><button class="a ${cur==='a'?'on':''}" data-a="a" data-c="${id}">Absent</button></div>`;
 
 const tally=(id,s)=>`<div class="tally">${[['p','Present',s.a],['a','Absent',s.m]].map(([k,l,n])=>`<div class="tl"><button data-a="adj" data-c="${id}" data-k="${k}" data-s="-1" ${n<=0?'disabled':''} aria-label="Remove one ${l}">−</button><span><b>${n}</b><small>${l}</small></span><button data-a="adj" data-c="${id}" data-k="${k}" data-s="1" aria-label="Add one ${l}">+</button></div>`).join('')}</div>`;
+function sortList(a){
+  const k=S.sort,pct=c=>{const s=stats(c.id);return s.t?s.a/s.t:1},nm=(x,y)=>x.name.localeCompare(y.name,undefined,{sensitivity:'base',numeric:true});
+  const by={az:nm,za:(x,y)=>nm(y,x),low:(x,y)=>pct(x)-pct(y)||nm(x,y),high:(x,y)=>pct(y)-pct(x)||nm(x,y)};
+  return by[k]?[...a].sort(by[k]):a;
+}
 function cc(c){
   const ord=[...S.classes].sort((a,b)=>b.name.length-a.name.length);let h=0,t=0;
   S.sched.forEach(x=>{if(!x.tm)return;const m=ord.find(k=>x.s.toLowerCase().includes(k.name.toLowerCase()));if(m&&m.id===c.id){t++;if(x.d<=today)h++}});
@@ -126,7 +131,8 @@ function vAtt(){
   ${remCard()}
   <form class="row card" data-f="cls"><input class="f" name="n" placeholder="New class name" maxlength="40" required><select name="y">${S.years.map(y=>`<option>${esc(y)}</option>`).join('')}</select><button class="pri">Add</button></form>
   <div class="row" style="margin:12px 0 6px">Marking for <input type="date" id="sdate" value="${sel}"></div>
-  ${cs.length?cs.map(card).join(''):'<p class="empty">No classes yet. Add your first one above.</p>'}
+  <div class="row" style="margin:0 0 12px">Sort by <select id="sortSel">${[['added','Order added'],['az','A to Z'],['za','Z to A'],['low','Lowest attendance first'],['high','Highest attendance first']].map(([v,l])=>`<option value="${v}" ${S.sort===v?'selected':''}>${l}</option>`).join('')}</select></div>
+  ${cs.length?sortList(cs).map(card).join(''):'<p class="empty">No classes yet. Add your first one above.</p>'}
   <h2>Missed this month</h2>${missed.length?`<div class="card"><ul>${missed.map(([d,n])=>`<li>${d.slice(8)}/${d.slice(5,7)} — ${esc(n)}</li>`).join('')}</ul></div>`:'<p class="empty">No missed classes this month.</p>'}`;
 }
 
@@ -142,7 +148,7 @@ function vCal(){
   <div class="row mute" style="font-size:.8rem;gap:14px"><span><i class="dt g"></i>Present</span><span><i class="dt r"></i>Absent</span><span><i class="dt s"></i>Scheduled</span></div>
   <h2>${new Date(sel+'T00:00').toLocaleDateString('default',{weekday:'long',day:'numeric',month:'long'})}</h2>
   ${items.length?`<div class="card"><div class="nm">Scheduled</div>${items.map(x=>{const c=match(x.s),f=c&&!shown.has(c.id);if(f)shown.add(c.id);return `<div style="margin-top:10px">${esc((x.tm?x.tm+' · ':'')+x.s)}${f?pa(c.id,mark(c.id,sel)):''}</div>`}).join('')}</div>`:(S.sched.length?'<p class="mute">Nothing scheduled this day.</p>':'<p class="mute">Upload your schedule in the Schedule tab to see it here.</p>')}
-  ${S.classes.length?'<h2>All classes</h2>'+S.classes.map(c=>`<div class="card"><div class="nm">${esc(c.name)}</div>${pa(c.id,mark(c.id,sel))}</div>`).join(''):'<p class="empty">Add classes in the Classes tab first.</p>'}`;
+  ${S.classes.length?'<h2>All classes</h2>'+sortList(S.classes).map(c=>`<div class="card"><div class="nm">${esc(c.name)}</div>${pa(c.id,mark(c.id,sel))}</div>`).join(''):'<p class="empty">Add classes in the Classes tab first.</p>'}`;
 }
 
 function spark(v){if(v.length<2)return'';const mx=Math.max(...v),mn=Math.min(...v),r=mx-mn||1;return `<svg viewBox="0 0 200 40" width="100%" height="40" preserveAspectRatio="none"><polyline fill="none" stroke="var(--acc)" stroke-width="2" points="${v.map((x,i)=>`${i/(v.length-1)*200},${36-(x-mn)/r*32}`).join(' ')}"/></svg>`}
@@ -231,6 +237,7 @@ document.addEventListener('submit',e=>{
 document.addEventListener('change',async e=>{
   const i=e.target;
   if(i.id==='sdate'&&i.value){sel=i.value;render()}
+  else if(i.id==='sortSel'){S.sort=i.value;save();render()}
   else if(i.id==='target'||i.id==='floor'){S[i.id]=Math.min(99,Math.max(1,parseInt(i.value)||D[i.id]));save();render()}
   else if(i.id==='remn'||i.id==='remf'||i.id==='remt'){const r=S.rem;r.n=Math.min(8,Math.max(1,parseInt($('#remn').value)||3));r.from=Math.min(22,Math.max(0,parseInt($('#remf').value)||9));r.to=Math.min(23,Math.max(r.from+1,parseInt($('#remt').value)||20));planDay(true);render()}
   else if(i.id==='pdf'&&i.files[0]){
