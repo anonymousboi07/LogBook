@@ -76,13 +76,13 @@ li{margin:5px 0}ul{padding-left:18px;margin:6px 0}
 <nav id="nav"></nav>
 <script>
 const K='logbook-v1',$=s=>document.querySelector(s);
-const D={target:75,floor:60,years:['Year 1'],yr:'All',classes:[],rec:{},ex:[],glog:[],sched:[],file:'',rem:{on:false,n:3,from:9,to:20,day:'',times:[],done:0},adj:{},cadj:{},sort:'added'};
+const D={target:75,floor:60,years:['Year 1'],yr:'All',classes:[],rec:{},ex:[],glog:[],sched:[],file:'',rem:{on:false,n:3,from:9,to:20,day:'',times:[],done:0},adj:{},cadj:{},sort:'added',alert:{on:false,am:'07:30',pre:true,sent:'',pres:[]}};
 let S={...D,...(()=>{try{return JSON.parse(localStorage[K])||{}}catch(e){return{}}})()};
 const save=()=>{try{localStorage[K]=JSON.stringify(S)}catch(e){}};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const pad=n=>String(n).padStart(2,'0'),uid=()=>Math.random().toString(36).slice(2,9);
 const ds=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
-const today=ds(new Date()),mo=today.slice(0,7);
+let today=ds(new Date()),mo=today.slice(0,7);
 let tab='att',sel=today,cal={y:+today.slice(0,4),m:+today.slice(5,7)-1};
 const TABS={att:'Classes',cal:'Calendar',gym:'Gym',sch:'Schedule'};
 const vis=()=>S.classes.filter(c=>S.yr==='All'||c.year===S.yr);
@@ -128,7 +128,7 @@ function vAtt(){
   return `<div class="row" style="margin-bottom:10px">${['All',...S.years].map(y=>`<button class="chip ${S.yr===y?'on':''}" data-a="yr" data-y="${esc(y)}">${esc(y)}</button>`).join('')}<button class="chip" data-a="addyr">+ Year</button>${S.yr!=='All'?`<button class="x" data-a="delyr">Delete ${esc(S.yr)}</button>`:''}</div>
   <div class="card"><div class="stats"><div><b>${fmt(all.a,all.t)}</b><span class="mute">Overall</span></div><div><b>${all.a} / ${all.m}</b><span class="mute">Present / absent</span></div><div><b>${fmt(m.a,m.t)}</b><span class="mute">This month</span></div></div></div>
   <div class="card"><div class="row">Required <input class="n" id="target" type="number" min="1" max="99" value="${S.target}">%&nbsp; Lowest I'd fall to <input class="n" id="floor" type="number" min="1" max="99" value="${S.floor}">%</div></div>
-  ${remCard()}
+  ${remCard()}${alertCard()}
   <form class="row card" data-f="cls"><input class="f" name="n" placeholder="New class name" maxlength="40" required><select name="y">${S.years.map(y=>`<option>${esc(y)}</option>`).join('')}</select><button class="pri">Add</button></form>
   <div class="row" style="margin:12px 0 6px">Marking for <input type="date" id="sdate" value="${sel}"></div>
   <div class="row" style="margin:0 0 12px">Sort by <select id="sortSel">${[['added','Order added'],['az','A to Z'],['za','Z to A'],['low','Lowest attendance first'],['high','Highest attendance first']].map(([v,l])=>`<option value="${v}" ${S.sort===v?'selected':''}>${l}</option>`).join('')}</select></div>
@@ -197,8 +197,57 @@ function remCard(){const r=S.rem;return `<div class="card"><div class="row sp"><
 function short(){const p=S.target/100,o=[];S.classes.forEach(c=>{const s=stats(c.id,mo);if(s.t&&pc(s.a,s.t)<S.target)o.push({c,s,n:Math.ceil((p*s.t-s.a)/(1-p)-1e-9)})});return o}
 function remMsg(){const o=short();if(!o.length)return'';const x=o[Math.floor(Math.random()*o.length)];return `${x.c.name} is at ${fmt(x.s.a,x.s.t)} this month (${x.s.a} of ${x.s.t}). Attend the next ${x.n} to reach ${S.target}%.`}
 function planDay(force){const r=S.rem;if(!force&&r.day===today)return;const n=new Date(),lo=force?Math.max(r.from*60,n.getHours()*60+n.getMinutes()):r.from*60,span=r.to*60-lo;r.times=span>0?[...Array(r.n)].map(()=>Math.floor(lo+Math.random()*span)).sort((a,b)=>a-b):[];r.day=today;r.done=0;save()}
-function fire(msg){if(!msg)return;const o={body:msg,icon:'icon-192.png',badge:'icon-192.png',tag:'logbook-rem'};navigator.serviceWorker?.ready.then(g=>g.showNotification('LogBook',o)).catch(()=>{try{new Notification('LogBook',o)}catch(e){}})}
-function tick(){const r=S.rem;if(!r.on||!('Notification' in window)||Notification.permission!=='granted')return;planDay();const n=new Date(),m=n.getHours()*60+n.getMinutes();let due=0;while(r.done<r.times.length&&r.times[r.done]<=m){r.done++;due++}if(due){save();if(m<=r.to*60)fire(remMsg())}}
+function fire(msg,title='LogBook',tag='logbook-rem'){if(!msg)return;const o={body:msg,icon:'icon-192.png',badge:'icon-192.png',tag};navigator.serviceWorker?.ready.then(g=>g.showNotification(title,o)).catch(()=>{try{new Notification(title,o)}catch(e){}})}
+function tickRem(){const r=S.rem;if(!r.on||!('Notification' in window)||Notification.permission!=='granted')return;planDay();const n=new Date(),m=n.getHours()*60+n.getMinutes();let due=0;while(r.done<r.times.length&&r.times[r.done]<=m){r.done++;due++}if(due){save();if(m<=r.to*60)fire(remMsg())}}
+const matchCls=s=>[...S.classes].sort((a,b)=>b.name.length-a.name.length).find(c=>s.toLowerCase().includes(c.name.toLowerCase()));
+function startMin(tm){const m=(tm||'').match(/(\d{1,2})\s*[–-]\s*\d{1,2}\s*(AM|PM)/);if(!m)return 0;let h=+m[1];if(m[2]==='PM'&&h<12)h+=12;return h*60}
+function dayAlerts(){
+  const p=S.target/100,out=[],seen=new Set();
+  S.sched.filter(x=>x.d===today&&x.tm).forEach(x=>{
+    const c=matchCls(x.s);if(!c||seen.has(c.id))return;seen.add(c.id);
+    const s=stats(c.id);if(!s.t||(S.rec[today]||{})[c.id])return;
+    let why='';
+    if(s.a/s.t<p)why=`you're below ${S.target}% (${s.a} of ${s.t}), so you need ${Math.ceil((p*s.t-s.a)/(1-p)-1e-9)} more to catch up`;
+    else if(s.a/(s.t+1)<p)why=`missing it would drop you below ${S.target}%`;
+    if(why)out.push({c,x,why,m:startMin(x.tm)});
+  });
+  return out.sort((a,b)=>a.m-b.m);
+}
+const fmtAlerts=L=>L.map(i=>`${i.c.name} (${i.x.tm}): ${i.why}.`).join('\n');
+function tickAlert(){
+  const a=S.alert;if(!a.on||!('Notification' in window)||Notification.permission!=='granted')return;
+  const n=new Date(),m=n.getHours()*60+n.getMinutes(),[hh,mm]=(a.am||'07:30').split(':').map(Number),L=dayAlerts();let ch=false;
+  a.pres=(a.pres||[]).filter(k=>k.startsWith(today));
+  if(a.sent!==today&&m>=hh*60+mm){
+    a.sent=today;ch=true;const up=L.filter(i=>i.m+60>m);
+    if(up.length){up.forEach(i=>{if(m>=i.m-60)a.pres.push(`${today}|${i.c.id}|${i.m}`)});fire(fmtAlerts(up),"Don't skip today",'logbook-alert')}
+  }
+  if(a.pre)L.forEach(i=>{const k=`${today}|${i.c.id}|${i.m}`;if(m>=i.m-60&&m<i.m+15&&!a.pres.includes(k)){a.pres.push(k);ch=true;fire(`${i.c.name} (${i.x.tm}) is coming up: ${i.why}.`,'Class coming up','logbook-pre-'+i.c.id)}});
+  if(ch)save();
+}
+function tick(){
+  const nd=ds(new Date());
+  if(nd!==today){today=nd;mo=nd.slice(0,7);sel=nd;cal={y:+nd.slice(0,4),m:+nd.slice(5,7)-1};render()}
+  tickRem();tickAlert();
+}
+function alertCard(){
+  const a=S.alert,L=dayAlerts();
+  const today_=!S.classes.length?'Add your classes (or tap "Create classes from schedule" in the Schedule tab) to get these alerts.':!S.sched.length?'Upload your schedule in the Schedule tab to get these alerts.':L.length?L.map(i=>`<b>${esc(i.c.name)}</b> · ${esc(i.x.tm)}: ${i.why}.`).join('<br>'):'No class today needs special attention.';
+  return `<div class="card"><div class="row sp"><div><div class="nm">Must-attend alerts</div><div class="mute">A heads-up when a class today can't be skipped</div></div><button class="${a.on?'p on':''}" data-a="aon">${a.on?'On':'Turn on'}</button></div>
+  <p style="margin:10px 0 0">${today_}</p>
+  ${a.on?`<div class="row" style="margin-top:12px">Morning alert at <input type="time" id="alTime" value="${a.am}"></div><label class="row" style="margin-top:10px;gap:8px"><input type="checkbox" id="alPre" ${a.pre?'checked':''}> Also remind me an hour before class</label><div class="row" style="margin-top:10px"><button data-a="atest">Send test</button></div>`:''}
+  <p class="mute" style="margin:10px 0 0">Works while LogBook is open or running in the background. Phones may pause it once the app is fully closed.</p></div>`;
+}
+async function toggleAlert(){
+  const a=S.alert;
+  if(!a.on){
+    if(!('Notification' in window)){alert('This browser does not support notifications.');return}
+    const p=await Notification.requestPermission();
+    if(p!=='granted'){alert('Notifications are blocked. Allow them for LogBook in your browser or phone settings, then try again.');return}
+    a.on=true;const n=new Date(),[hh,mm]=(a.am||'07:30').split(':').map(Number);if(n.getHours()*60+n.getMinutes()>=hh*60+mm)a.sent=today;
+  }else a.on=false;
+  save();render();
+}
 async function toggleRem(){const r=S.rem;if(!r.on){if(!('Notification' in window)){alert('This browser does not support notifications.');return}const p=await Notification.requestPermission();if(p!=='granted'){alert('Notifications are blocked. Allow them for LogBook in your browser or phone settings, then try again.');return}r.on=true;planDay(true)}else r.on=false;save();render()}
 const V={att:vAtt,cal:vCal,gym:vGym,sch:vSch};
 function render(anim){
@@ -212,6 +261,8 @@ document.addEventListener('click',e=>{
   if(a==='p'||a==='a'){const r=S.rec[sel]??={};r[x.c]===a?delete r[x.c]:r[x.c]=a;if(!Object.keys(r).length)delete S.rec[sel]}
   else if(a==='del'){if(!confirm('Delete this class and its attendance?'))return;S.classes=S.classes.filter(c=>c.id!==x.c);delete S.adj[x.c];delete S.cadj[x.c];for(const d in S.rec){delete S.rec[d][x.c];if(!Object.keys(S.rec[d]).length)delete S.rec[d]}}
   else if(a==='yr')S.yr=x.y;
+  else if(a==='aon'){toggleAlert();return}
+  else if(a==='atest'){const L=dayAlerts();fire(L.length?fmtAlerts(L):"Test alert: nothing needs special attention today.","Don't skip today",'logbook-alert');return}
   else if(a==='cadj'){const j=S.cadj[x.c]??={h:0,t:0};j[x.k]+=+x.s}
   else if(a==='mk'){const y=S.years.includes(S.yr)?S.yr:(S.years[0]||'General');if(!S.years.includes(y))S.years.push(y);[...new Set(S.sched.map(x=>x.s))].filter(n=>/^(AETCOM|[A-Za-z]+ (Lecture|Practical))$/.test(n)&&!/^Pre /.test(n)&&!S.classes.some(c=>c.name.toLowerCase()===n.toLowerCase())).forEach(n=>S.classes.push({id:uid(),name:n,year:y}))}
   else if(a==='adj'){const j=S.adj[x.c]??={p:0,a:0};j[x.k]+=+x.s}
@@ -237,6 +288,8 @@ document.addEventListener('submit',e=>{
 document.addEventListener('change',async e=>{
   const i=e.target;
   if(i.id==='sdate'&&i.value){sel=i.value;render()}
+  else if(i.id==='alTime'){S.alert.am=i.value||'07:30';S.alert.sent='';save()}
+  else if(i.id==='alPre'){S.alert.pre=i.checked;save()}
   else if(i.id==='sortSel'){S.sort=i.value;save();render()}
   else if(i.id==='target'||i.id==='floor'){S[i.id]=Math.min(99,Math.max(1,parseInt(i.value)||D[i.id]));save();render()}
   else if(i.id==='remn'||i.id==='remf'||i.id==='remt'){const r=S.rem;r.n=Math.min(8,Math.max(1,parseInt($('#remn').value)||3));r.from=Math.min(22,Math.max(0,parseInt($('#remf').value)||9));r.to=Math.min(23,Math.max(r.from+1,parseInt($('#remt').value)||20));planDay(true);render()}
