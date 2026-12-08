@@ -79,6 +79,7 @@ const K='logbook-v1',$=s=>document.querySelector(s);
 const D={target:75,floor:60,years:['Year 1'],yr:'All',classes:[],rec:{},sched:[],file:'',rem:{on:false,n:3,from:9,to:20,day:'',times:[],done:0},adj:{},cadj:{},sort:'added',files:[],alert:{on:false,am:'07:30',pre:true,sent:'',pres:[]}};
 let S={...D,...(()=>{try{return JSON.parse(localStorage[K])||{}}catch(e){return{}}})()};
 S.sched.forEach(x=>{if(!x.src)x.src=S.file||'Earlier upload'});
+S.sched.forEach(x=>{if(!x.tm&&/ Ward Leaving$/.test(x.s))x.tm='10 AM–1 PM'});
 if(!S.files.length&&S.sched.length){const c={};S.sched.forEach(x=>c[x.src]=(c[x.src]||0)+1);S.files=Object.entries(c).map(([name,n])=>({name,n}))}
 const save=()=>{try{localStorage[K]=JSON.stringify(S)}catch(e){}};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -151,8 +152,7 @@ function vCal(){
   <div class="card"><div class="grid">${['M','T','W','T','F','S','S'].map(x=>`<span>${x}</span>`).join('')}${g}</div></div>
   <div class="row mute" style="font-size:.8rem;gap:14px"><span><i class="dt g"></i>Present</span><span><i class="dt r"></i>Absent</span><span><i class="dt s"></i>Scheduled</span></div>
   <h2>${new Date(sel+'T00:00').toLocaleDateString('default',{weekday:'long',day:'numeric',month:'long'})}</h2>
-  ${items.length?`<div class="card"><div class="nm">Scheduled</div>${items.map(x=>{const c=match(x.s),f=c&&!shown.has(c.id);if(f)shown.add(c.id);return `<div style="margin-top:10px">${esc((x.tm?x.tm+' · ':'')+x.s)}${f?pa(c.id,mark(c.id,sel)):c?'<div class="mute" style="margin-top:4px">Marked with the same class above</div>':x.tm?npa(x.s):''}</div>`}).join('')}</div>`:(S.sched.length?'<p class="mute">Nothing scheduled this day.</p>':'<p class="mute">Upload your schedule in the Schedule tab to see it here.</p>')}
-  ${S.classes.length?'<h2>All classes</h2>'+sortList(S.classes).map(c=>`<div class="card"><div class="nm">${esc(c.name)}</div>${pa(c.id,mark(c.id,sel))}</div>`).join(''):'<p class="empty">Add classes in the Classes tab first.</p>'}`;
+  ${items.length?`<div class="card"><div class="nm">Scheduled</div>${items.map(x=>{const c=match(x.s),f=c&&!shown.has(c.id);if(f)shown.add(c.id);return `<div style="margin-top:10px">${esc((x.tm?x.tm+' · ':'')+x.s)}${f?pa(c.id,mark(c.id,sel)):c?'<div class="mute" style="margin-top:4px">Marked with the same class above</div>':x.tm?npa(x.s):''}</div>`}).join('')}</div>`:(S.sched.length?'<p class="mute">Nothing scheduled this day.</p>':'<p class="mute">Upload your schedule in the Schedule tab to see it here.</p>')}`;
 }
 
 const findDate=s=>{let m=s.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);if(m)return`${m[1]}-${pad(m[2])}-${pad(m[3])}`;m=s.match(/(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4}|\d{2})/);return m?`${m[3].length==2?'20'+m[3]:m[3]}-${pad(m[2])}-${pad(m[1])}`:null};
@@ -187,7 +187,7 @@ function parsePosting(txt){
     const grp=(t.match(/\(Group[^)]*\)/)||[''])[0];
     t=t.replace(/\((?:Group|Ward)[^)]*\)/g,'').replace(/\s+/g,' ').trim();
     if(!t||t.length>60)return;
-    if(wl)out.push({d,s:`${t} Ward Leaving`,tm:''});
+    if(wl)out.push({d,s:`${t} Ward Leaving`,tm});
     else if(/^Combined/i.test(t))out.push({d,s:t+(grp?' '+grp:''),tm:''});
     else out.push({d,s:`${t} Posting`,tm});
   });
@@ -285,7 +285,7 @@ document.addEventListener('click',e=>{
   else if(a==='aon'){toggleAlert();return}
   else if(a==='atest'){const L=dayAlerts();fire(L.length?fmtAlerts(L):"Test alert: nothing needs special attention today.","Don't skip today",'logbook-alert');return}
   else if(a==='cadj'){const j=S.cadj[x.c]??={h:0,t:0};j[x.k]+=+x.s}
-  else if(a==='mk'){const y=S.years.includes(S.yr)?S.yr:(S.years[0]||'General');if(!S.years.includes(y))S.years.push(y);[...new Set(S.sched.map(x=>x.s))].filter(n=>/^(AETCOM|[A-Za-z]+ (Lecture|Practical)|[A-Za-z]+(?: [A-Za-z]+)* Posting)$/.test(n)&&!/^Pre /.test(n)&&!S.classes.some(c=>c.name.toLowerCase()===n.toLowerCase())).forEach(n=>S.classes.push({id:uid(),name:n,year:y}))}
+  else if(a==='mk'){const y=S.years.includes(S.yr)?S.yr:(S.years[0]||'General');if(!S.years.includes(y))S.years.push(y);[...new Set(S.sched.map(x=>x.s))].filter(n=>/^(AETCOM|[A-Za-z]+ (Lecture|Practical)|[A-Za-z]+(?: [A-Za-z]+)* (?:Posting|Ward Leaving))$/.test(n)&&!/^Pre /.test(n)&&!S.classes.some(c=>c.name.toLowerCase()===n.toLowerCase())).forEach(n=>S.classes.push({id:uid(),name:n,year:y}))}
   else if(a==='adj'){const j=S.adj[x.c]??={p:0,a:0};j[x.k]+=+x.s}
   else if(a==='tod'){sel=today;cal={y:+today.slice(0,4),m:+today.slice(5,7)-1}}
   else if(a==='delyr'){const y=S.yr,cs=S.classes.filter(c=>c.year===y);if(!confirm(cs.length?`Delete ${y} and its ${cs.length} class${cs.length>1?'es':''}, including all attendance?`:`Delete ${y}?`))return;const ids=new Set(cs.map(c=>c.id));S.classes=S.classes.filter(c=>!ids.has(c.id));for(const d in S.rec){ids.forEach(i=>delete S.rec[d][i]);if(!Object.keys(S.rec[d]).length)delete S.rec[d]}ids.forEach(i=>{delete S.adj[i];delete S.cadj[i]});S.years=S.years.filter(v=>v!==y);S.yr='All'}
