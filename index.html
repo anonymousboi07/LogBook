@@ -76,14 +76,16 @@ li{margin:5px 0}ul{padding-left:18px;margin:6px 0}
 <nav id="nav"></nav>
 <script>
 const K='logbook-v1',$=s=>document.querySelector(s);
-const D={target:75,floor:60,years:['Year 1'],yr:'All',classes:[],rec:{},sched:[],file:'',rem:{on:false,n:3,from:9,to:20,day:'',times:[],done:0},adj:{},cadj:{},sort:'added',alert:{on:false,am:'07:30',pre:true,sent:'',pres:[]}};
+const D={target:75,floor:60,years:['Year 1'],yr:'All',classes:[],rec:{},sched:[],file:'',rem:{on:false,n:3,from:9,to:20,day:'',times:[],done:0},adj:{},cadj:{},sort:'added',files:[],alert:{on:false,am:'07:30',pre:true,sent:'',pres:[]}};
 let S={...D,...(()=>{try{return JSON.parse(localStorage[K])||{}}catch(e){return{}}})()};
+S.sched.forEach(x=>{if(!x.src)x.src=S.file||'Earlier upload'});
+if(!S.files.length&&S.sched.length){const c={};S.sched.forEach(x=>c[x.src]=(c[x.src]||0)+1);S.files=Object.entries(c).map(([name,n])=>({name,n}))}
 const save=()=>{try{localStorage[K]=JSON.stringify(S)}catch(e){}};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const pad=n=>String(n).padStart(2,'0'),uid=()=>Math.random().toString(36).slice(2,9);
 const ds=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 let today=ds(new Date()),mo=today.slice(0,7);
-let tab='att',sel=today,cal={y:+today.slice(0,4),m:+today.slice(5,7)-1};
+let addY=false,tab='att',sel=today,cal={y:+today.slice(0,4),m:+today.slice(5,7)-1};
 const TABS={att:'Classes',cal:'Calendar',sch:'Schedule'};
 const vis=()=>S.classes.filter(c=>S.yr==='All'||c.year===S.yr);
 const pc=(a,t)=>t?a/t*100:100,fmt=(a,t)=>t?pc(a,t).toFixed(0)+'%':'—';
@@ -126,6 +128,7 @@ function vAtt(){
   const cs=vis(),all=sum(cs),m=sum(cs,mo);
   const missed=[];cs.forEach(c=>{for(const d in S.rec)if(d.startsWith(mo)&&S.rec[d][c.id]==='a')missed.push([d,c.name])});missed.sort();
   return `<div class="row" style="margin-bottom:10px">${['All',...S.years].map(y=>`<button class="chip ${S.yr===y?'on':''}" data-a="yr" data-y="${esc(y)}">${esc(y)}</button>`).join('')}<button class="chip" data-a="addyr">+ Year</button>${S.yr!=='All'?`<button class="x" data-a="delyr">Delete ${esc(S.yr)}</button>`:''}</div>
+  ${addY?`<form class="row card" data-f="yr"><input class="f" id="yrIn" name="n" placeholder="New year or group, e.g. Year 2" maxlength="30" required><button class="pri">Add</button><button type="button" class="x" data-a="cy">Cancel</button></form>`:''}
   <div class="card"><div class="stats"><div><b>${fmt(all.a,all.t)}</b><span class="mute">Overall</span></div><div><b>${all.a} / ${all.m}</b><span class="mute">Present / absent</span></div><div><b>${fmt(m.a,m.t)}</b><span class="mute">This month</span></div></div></div>
   <div class="card"><div class="row">Required <input class="n" id="target" type="number" min="1" max="99" value="${S.target}">%&nbsp; Lowest I'd fall to <input class="n" id="floor" type="number" min="1" max="99" value="${S.floor}">%</div></div>
   ${remCard()}${alertCard()}
@@ -138,16 +141,17 @@ function vAtt(){
 
 function vCal(){
   const {y,m}=cal,off=(new Date(y,m,1).getDay()+6)%7,n=new Date(y,m+1,0).getDate(),ids=new Set(S.classes.map(c=>c.id)),SC={};
-  S.sched.forEach(x=>(SC[x.d]??=[]).push(x));
+  S.sched.forEach(x=>(SC[x.d]??=[]).push(x));Object.values(SC).forEach(a=>a.sort((p,q)=>startMin(p.tm)-startMin(q.tm)));
+  const done=k=>{const it=(SC[k]||[]).filter(x=>x.tm);return it.length>0&&it.every(x=>{const c=matchCls(x.s);return c&&(S.rec[k]||{})[c.id]})};
   let g='';for(let i=0;i<off;i++)g+='<i></i>';
   for(let d=1;d<=n;d++){const k=`${y}-${pad(m+1)}-${pad(d)}`,r=S.rec[k]||{},v=Object.keys(r).filter(i=>ids.has(i)),p=v.filter(i=>r[i]==='p').length,a=v.length-p;
-    g+=`<button class="day ${k===today?'t':''} ${k===sel?'on':''}" data-a="day" data-d="${k}">${d}<span class="dots">${p?'<i class="g"></i>':''}${a?'<i class="r"></i>':''}${SC[k]?'<i class="s"></i>':''}</span></button>`}
+    g+=`<button class="day ${k===today?'t':''} ${k===sel?'on':''}" data-a="day" data-d="${k}">${d}<span class="dots">${p?'<i class="g"></i>':''}${a?'<i class="r"></i>':''}${SC[k]&&!done(k)?'<i class="s"></i>':''}</span></button>`}
   const shown=new Set(),items=SC[sel]||[],match=s=>[...S.classes].sort((a,b)=>b.name.length-a.name.length).find(c=>s.toLowerCase().includes(c.name.toLowerCase()));
   return `<div class="row sp" style="margin-bottom:8px"><button data-a="mv" data-s="-1">‹</button><b>${new Date(y,m,1).toLocaleString('default',{month:'long',year:'numeric'})}</b><button class="chip" data-a="tod">Today</button><button data-a="mv" data-s="1">›</button></div>
   <div class="card"><div class="grid">${['M','T','W','T','F','S','S'].map(x=>`<span>${x}</span>`).join('')}${g}</div></div>
   <div class="row mute" style="font-size:.8rem;gap:14px"><span><i class="dt g"></i>Present</span><span><i class="dt r"></i>Absent</span><span><i class="dt s"></i>Scheduled</span></div>
   <h2>${new Date(sel+'T00:00').toLocaleDateString('default',{weekday:'long',day:'numeric',month:'long'})}</h2>
-  ${items.length?`<div class="card"><div class="nm">Scheduled</div>${items.map(x=>{const c=match(x.s),f=c&&!shown.has(c.id);if(f)shown.add(c.id);return `<div style="margin-top:10px">${esc((x.tm?x.tm+' · ':'')+x.s)}${f?pa(c.id,mark(c.id,sel)):''}</div>`}).join('')}</div>`:(S.sched.length?'<p class="mute">Nothing scheduled this day.</p>':'<p class="mute">Upload your schedule in the Schedule tab to see it here.</p>')}
+  ${items.length?`<div class="card"><div class="nm">Scheduled</div>${items.map(x=>{const c=match(x.s),f=c&&!shown.has(c.id);if(f)shown.add(c.id);return `<div style="margin-top:10px">${esc((x.tm?x.tm+' · ':'')+x.s)}${f?pa(c.id,mark(c.id,sel)):c?'<div class="mute" style="margin-top:4px">Marked with the same class above</div>':x.tm?npa(x.s):''}</div>`}).join('')}</div>`:(S.sched.length?'<p class="mute">Nothing scheduled this day.</p>':'<p class="mute">Upload your schedule in the Schedule tab to see it here.</p>')}
   ${S.classes.length?'<h2>All classes</h2>'+sortList(S.classes).map(c=>`<div class="card"><div class="nm">${esc(c.name)}</div>${pa(c.id,mark(c.id,sel))}</div>`).join(''):'<p class="empty">Add classes in the Classes tab first.</p>'}`;
 }
 
@@ -172,15 +176,39 @@ function parseText(txt){
   });
   return out;
 }
+function parsePosting(txt){
+  txt=txt.replace(/SGRRIM&HS Dehradun\s*•[^]*?Page\s*\d+\s*of\s*\d+/g,' ').replace(/Date\s*\(DD\/MM\/YYYY\)\s*Day\s*Batch\s*\w+\s*Clinical Posting/g,' ');
+  const tt=txt.match(/Timing:\s*(\d{1,2}):\d{2}\s*(AM|PM)\s*to\s*(\d{1,2}):\d{2}\s*(AM|PM)/),tm=tt?`${+tt[1]} ${tt[2]}–${+tt[3]} ${tt[4]}`:'10 AM–1 PM';
+  const ms=[...txt.matchAll(new RegExp('(\\d{2})/(\\d{2})/(\\d{4})\\s+'+WD,'g'))],out=[];
+  ms.forEach((m,i)=>{
+    const d=`${m[3]}-${m[2]}-${m[1]}`;
+    let t=txt.slice(m.index+m[0].length,i+1<ms.length?ms[i+1].index:undefined).replace(/\s+/g,' ').trim();
+    const wl=/^WL\s*[—–-]\s*/.test(t);t=t.replace(/^WL\s*[—–-]\s*/,'');
+    const grp=(t.match(/\(Group[^)]*\)/)||[''])[0];
+    t=t.replace(/\((?:Group|Ward)[^)]*\)/g,'').replace(/\s+/g,' ').trim();
+    if(!t||t.length>60)return;
+    if(wl)out.push({d,s:`${t} Ward Leaving`,tm:''});
+    else if(/^Combined/i.test(t))out.push({d,s:t+(grp?' '+grp:''),tm:''});
+    else out.push({d,s:`${t} Posting`,tm});
+  });
+  return out;
+}
+function addSource(name,items){
+  items.forEach(x=>x.src=name);
+  S.sched=S.sched.filter(x=>x.src!==name).concat(items);
+  S.files=S.files.filter(f=>f.name!==name);S.files.push({name,n:items.length});save();
+}
 async function parsePdf(file){
   if(!window.pdfjsLib){const u='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';await new Promise((ok,no)=>{const s=document.createElement('script');s.src=u+'pdf.min.js';s.onload=ok;s.onerror=no;document.head.appendChild(s)});pdfjsLib.GlobalWorkerOptions.workerSrc=u+'pdf.worker.min.js'}
   const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer()}).promise;let txt='';
   for(let i=1;i<=pdf.numPages;i++)txt+=(await(await pdf.getPage(i)).getTextContent()).items.map(t=>t.str).join(' ')+' ';
-  return parseText(txt);
+  return /Clinical Posting/i.test(txt)&&/Posting Timetable|Posting Schedule/i.test(txt)?parsePosting(txt):parseText(txt);
 }
 function vSch(){
   const T={};S.sched.forEach(x=>{const dt=new Date(x.d+'T00:00');dt.setDate(dt.getDate()-(dt.getDay()+6)%7);const w=ds(dt);((T[x.d.slice(0,7)]??={})[w]??={})[x.s]??=[];T[x.d.slice(0,7)][w][x.s].push(x.d.slice(8))});
-  return `<div class="card"><div class="nm">Upload your yearly schedule (PDF)</div><p class="mute">Built for timetables laid out as date, day, lectures and practical (like the SGRRIM&amp;HS one). Entries are sorted by month, week and subject and shown in the Calendar tab. Text PDFs only, no scans.</p><input type="file" id="pdf" accept="application/pdf"><p class="mute" id="st">${S.file?esc(S.file)+' — '+S.sched.length+' dated entries found':''}</p>${S.sched.length?'<div class="row"><button class="pri" data-a="mk">Create classes from schedule</button><button class="x" data-a="clr">Clear schedule</button></div>':''}</div>`+
+  return `<div class="card"><div class="nm">Add a schedule PDF</div><p class="mute">Works with your lecture timetable and your clinical posting schedule. Each PDF is added alongside the others, so nothing already there is replaced. Uploading the same file again refreshes only that file.</p><input type="file" id="pdf" accept="application/pdf"><p class="mute" id="st"></p>
+  ${S.files.map((f,i)=>`<div class="row sp" style="margin-top:6px"><div><div class="nm" style="font-size:.95rem">${esc(f.name)}</div><div class="mute">${f.n} entries</div></div><button class="x" data-a="rmf" data-i="${i}">Remove</button></div>`).join('')}
+  ${S.sched.length?'<div class="row" style="margin-top:12px"><button class="pri" data-a="mk">Create classes from schedule</button><button class="x" data-a="clr">Clear all</button></div>':''}</div>`+
   Object.keys(T).sort().map(m=>`<details><summary>${new Date(m+'-01T00:00').toLocaleString('default',{month:'long',year:'numeric'})}</summary>${Object.keys(T[m]).sort().map(w=>`<p class="mute" style="margin:10px 0 0">Week of ${w.slice(8)}/${w.slice(5,7)}</p><ul>${Object.entries(T[m][w]).map(([s,d])=>`<li><b>${esc(s)}</b> — ${d.join(', ')}</li>`).join('')}</ul>`).join('')}</details>`).join('');
 }
 
@@ -190,8 +218,9 @@ function remMsg(){const o=short();if(!o.length)return'';const x=o[Math.floor(Mat
 function planDay(force){const r=S.rem;if(!force&&r.day===today)return;const n=new Date(),lo=force?Math.max(r.from*60,n.getHours()*60+n.getMinutes()):r.from*60,span=r.to*60-lo;r.times=span>0?[...Array(r.n)].map(()=>Math.floor(lo+Math.random()*span)).sort((a,b)=>a-b):[];r.day=today;r.done=0;save()}
 function fire(msg,title='LogBook',tag='logbook-rem'){if(!msg)return;const o={body:msg,icon:'icon-192.png',badge:'icon-192.png',tag};navigator.serviceWorker?.ready.then(g=>g.showNotification(title,o)).catch(()=>{try{new Notification(title,o)}catch(e){}})}
 function tickRem(){const r=S.rem;if(!r.on||!('Notification' in window)||Notification.permission!=='granted')return;planDay();const n=new Date(),m=n.getHours()*60+n.getMinutes();let due=0;while(r.done<r.times.length&&r.times[r.done]<=m){r.done++;due++}if(due){save();if(m<=r.to*60)fire(remMsg())}}
+const npa=n=>`<div class="acts"><button class="p" data-a="np" data-n="${esc(n)}" data-k="p">Present</button><button class="a" data-a="np" data-n="${esc(n)}" data-k="a">Absent</button></div>`;
 const matchCls=s=>[...S.classes].sort((a,b)=>b.name.length-a.name.length).find(c=>s.toLowerCase().includes(c.name.toLowerCase()));
-function startMin(tm){const m=(tm||'').match(/(\d{1,2})\s*[–-]\s*\d{1,2}\s*(AM|PM)/);if(!m)return 0;let h=+m[1];if(m[2]==='PM'&&h<12)h+=12;return h*60}
+function startMin(tm){const m=(tm||'').match(/(\d{1,2})\s*(AM|PM)?\s*[–-]\s*\d{1,2}\s*(AM|PM)/);if(!m)return 0;let h=+m[1];const pp=m[2]||m[3];if(pp==='PM'&&h<12)h+=12;if(pp==='AM'&&h===12)h=0;return h*60}
 function dayAlerts(){
   const p=S.target/100,out=[],seen=new Set();
   S.sched.filter(x=>x.d===today&&x.tm).forEach(x=>{
@@ -243,7 +272,7 @@ async function toggleRem(){const r=S.rem;if(!r.on){if(!('Notification' in window
 const V={att:vAtt,cal:vCal,sch:vSch};
 function render(anim){
   $('#nav').innerHTML=Object.entries(TABS).map(([k,v])=>`<button class="${k===tab?'on':''}" data-t="${k}">${v}</button>`).join('');
-  const v=$('#view');v.innerHTML=V[tab]();
+  const v=$('#view');v.innerHTML=V[tab]();if(addY){const i=$('#yrIn');if(i)i.focus()}
   if(anim){v.classList.remove('enter');void v.offsetWidth;v.classList.add('enter')}
 }
 document.addEventListener('click',e=>{
@@ -252,23 +281,27 @@ document.addEventListener('click',e=>{
   if(a==='p'||a==='a'){const r=S.rec[sel]??={};r[x.c]===a?delete r[x.c]:r[x.c]=a;if(!Object.keys(r).length)delete S.rec[sel]}
   else if(a==='del'){if(!confirm('Delete this class and its attendance?'))return;S.classes=S.classes.filter(c=>c.id!==x.c);delete S.adj[x.c];delete S.cadj[x.c];for(const d in S.rec){delete S.rec[d][x.c];if(!Object.keys(S.rec[d]).length)delete S.rec[d]}}
   else if(a==='yr')S.yr=x.y;
+  else if(a==='np'){let c=S.classes.find(k=>k.name.toLowerCase()===x.n.toLowerCase());if(!c){const y=S.years.includes(S.yr)?S.yr:(S.years[0]||'General');if(!S.years.includes(y))S.years.push(y);c={id:uid(),name:x.n,year:y};S.classes.push(c)}(S.rec[sel]??={})[c.id]=x.k}
   else if(a==='aon'){toggleAlert();return}
   else if(a==='atest'){const L=dayAlerts();fire(L.length?fmtAlerts(L):"Test alert: nothing needs special attention today.","Don't skip today",'logbook-alert');return}
   else if(a==='cadj'){const j=S.cadj[x.c]??={h:0,t:0};j[x.k]+=+x.s}
-  else if(a==='mk'){const y=S.years.includes(S.yr)?S.yr:(S.years[0]||'General');if(!S.years.includes(y))S.years.push(y);[...new Set(S.sched.map(x=>x.s))].filter(n=>/^(AETCOM|[A-Za-z]+ (Lecture|Practical))$/.test(n)&&!/^Pre /.test(n)&&!S.classes.some(c=>c.name.toLowerCase()===n.toLowerCase())).forEach(n=>S.classes.push({id:uid(),name:n,year:y}))}
+  else if(a==='mk'){const y=S.years.includes(S.yr)?S.yr:(S.years[0]||'General');if(!S.years.includes(y))S.years.push(y);[...new Set(S.sched.map(x=>x.s))].filter(n=>/^(AETCOM|[A-Za-z]+ (Lecture|Practical)|[A-Za-z]+(?: [A-Za-z]+)* Posting)$/.test(n)&&!/^Pre /.test(n)&&!S.classes.some(c=>c.name.toLowerCase()===n.toLowerCase())).forEach(n=>S.classes.push({id:uid(),name:n,year:y}))}
   else if(a==='adj'){const j=S.adj[x.c]??={p:0,a:0};j[x.k]+=+x.s}
   else if(a==='tod'){sel=today;cal={y:+today.slice(0,4),m:+today.slice(5,7)-1}}
   else if(a==='delyr'){const y=S.yr,cs=S.classes.filter(c=>c.year===y);if(!confirm(cs.length?`Delete ${y} and its ${cs.length} class${cs.length>1?'es':''}, including all attendance?`:`Delete ${y}?`))return;const ids=new Set(cs.map(c=>c.id));S.classes=S.classes.filter(c=>!ids.has(c.id));for(const d in S.rec){ids.forEach(i=>delete S.rec[d][i]);if(!Object.keys(S.rec[d]).length)delete S.rec[d]}ids.forEach(i=>{delete S.adj[i];delete S.cadj[i]});S.years=S.years.filter(v=>v!==y);S.yr='All'}
-  else if(a==='addyr'){const n=(prompt('Name for the new year or group (e.g. Year 2)')||'').trim();if(!n)return;if(!S.years.includes(n))S.years.push(n);S.yr=n}
+  else if(a==='addyr'){addY=true}
+  else if(a==='cy'){addY=false}
   else if(a==='day')sel=x.d;
   else if(a==='mv'){cal.m+=+x.s;if(cal.m<0){cal.m=11;cal.y--}if(cal.m>11){cal.m=0;cal.y++}}
-  else if(a==='clr'){S.sched=[];S.file=''}
+  else if(a==='clr'){S.sched=[];S.file='';S.files=[]}
+  else if(a==='rmf'){const f=S.files[+x.i];if(f){S.sched=S.sched.filter(s=>s.src!==f.name);S.files.splice(+x.i,1)}}
   else if(a==='rem'){toggleRem();return}
   else if(a==='test'){fire(remMsg()||"You're on track in every class this month.");return}
   save();render();
 });
 document.addEventListener('submit',e=>{
   e.preventDefault();const f=e.target.dataset.f,n=e.target.n.value.trim();if(!n)return;
+  if(f==='yr'){if(!S.years.includes(n))S.years.push(n);S.yr=n;addY=false}
   if(f==='cls'){const y=e.target.y.value||'General';if(!S.years.includes(y))S.years.push(y);S.classes.push({id:uid(),name:n,year:y})}
   save();render();
 });
@@ -282,7 +315,7 @@ document.addEventListener('change',async e=>{
   else if(i.id==='remn'||i.id==='remf'||i.id==='remt'){const r=S.rem;r.n=Math.min(8,Math.max(1,parseInt($('#remn').value)||3));r.from=Math.min(22,Math.max(0,parseInt($('#remf').value)||9));r.to=Math.min(23,Math.max(r.from+1,parseInt($('#remt').value)||20));planDay(true);render()}
   else if(i.id==='pdf'&&i.files[0]){
     $('#st').textContent='Reading PDF…';
-    try{S.sched=await parsePdf(i.files[0]);S.file=i.files[0].name;save();render()}
+    try{const it=await parsePdf(i.files[0]);if(!it.length){$('#st').textContent='No dated entries found in that PDF.';return}addSource(i.files[0].name,it);render()}
     catch(err){$('#st').textContent='Could not read that PDF. Check your connection (the PDF reader loads once online) and that it is not a scan.'}
   }
 });
